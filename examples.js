@@ -643,7 +643,7 @@ rotate.start()
 
 E('draw', {
     title: 'Draw 绘制工具',
-    desc: '页面下方工具条切换绘制类型（点 / 线 / 面），左键加点、右键结束，结果输出经纬度坐标。',
+    desc: '支持点 / 线 / 多边形 / 矩形 / 圆绘制；线型可配（solid 实线 / dashed 虚线 / dotted 点线）；lineStyle / fillStyle / labelStyle 三组样式可自定义；构造第一个参数直接传 map 实例（也兼容 map.viewer）。左键加点、右键结束，矩形/圆两次点击完成。',
     code: `const map = createMap({ id: 'mapContainer', tileType: 'none' })
 map.add(new TileLayer({
   name: 'base', type: 'url',
@@ -658,19 +658,31 @@ toolbar.className = 'run-temp-dom demo-toolbar'
 toolbar.innerHTML = \`
   <button data-t="point">绘制点</button>
   <button data-t="line">绘制线</button>
-  <button data-t="polygon" class="active">绘制面</button>
+  <button data-t="polygon">绘制面</button>
+  <button data-t="rectangle">绘制矩形</button>
+  <button data-t="circle">绘制圆</button>
+  <select data-a="lineType">
+    <option value="solid">实线</option>
+    <option value="dashed">虚线</option>
+    <option value="dotted">点线</option>
+  </select>
   <button data-a="clear" class="danger">清除</button>
 \`
 document.getElementById('mapContainer').appendChild(toolbar)
 
 let draw
+let lineType = 'solid'
 function startDraw(type) {
   draw && draw.destroy()
-  draw = new Draw(map.viewer, {
+  draw = new Draw(map, {                    // 直接传 map 实例，也兼容传 map.viewer
     type,
-    color: '#ffffff',
-    fillColor: 'rgba(0,180,255,0.3)',
-    onFinish: (res) => console.log('绘制完成:', res.positions)
+    lineStyle: { color: '#4fd1ff', width: 3, lineType },   // 线颜色/宽度/线型
+    fillStyle: { color: 'rgba(0,180,255,0.3)' },           // 面填充色
+    labelStyle: { font: '14px sans-serif', fillColor: '#fff' }, // 实时长度/面积标签样式
+    onFinish: (res) => {
+      // res.positions 经纬度；line: res.distance；polygon/rectangle/circle: res.area；circle: res.radius
+      console.log('绘制完成:', res)
+    }
   })
   draw.start()
 }
@@ -686,7 +698,12 @@ toolbar.querySelectorAll('button').forEach((btn) => {
     startDraw(btn.dataset.t)
   })
 })
-startDraw('polygon')   // 默认绘制面`
+toolbar.querySelector('[data-a="lineType"]').addEventListener('change', (e) => {
+  lineType = e.target.value
+  const active = toolbar.querySelector('[data-t].active')
+  startDraw(active ? active.dataset.t : 'line')
+})
+startDraw('line')   // 默认绘制线（虚线效果切换下拉框查看）`
 });
 
 E('measure', {
@@ -700,9 +717,10 @@ map.add(new TileLayer({
 }))
 map.setLocation([104.093, 30.479, 15000], [0, -1.2, 0])
 
-const measure = new Measure(map.viewer, {
-  color: '#4fd1ff',
+const measure = new Measure(map, {          // 直接传 map 实例，也兼容传 map.viewer
+  lineStyle: { color: '#4fd1ff', width: 3, lineType: 'solid' },
   fillColor: 'rgba(79,209,255,0.25)',
+  labelStyle: { font: '14px sans-serif', fillColor: '#fff' },
   onFinish: (res) => {
     console.log(res.type, res.distance, res.area)
     // line: res.distance 总长（米）；area: res.area 面积（平方米）
